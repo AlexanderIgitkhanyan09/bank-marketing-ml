@@ -1,0 +1,5 @@
+data/*.csv -text
+*.joblib binary
+*.pptx binary
+*.pdf binary
+*.docx binary

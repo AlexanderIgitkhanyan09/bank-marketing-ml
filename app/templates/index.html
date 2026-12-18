@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Who to Call · Bank Marketing ML</title>
+  <script>{ let l = "en"; try { l = new URLSearchParams(location.search).get("lang") || localStorage.getItem("lang") || "en"; } catch (e) {}
+    if (l !== "hy") l = "en"; document.documentElement.dataset.lang = l; document.documentElement.lang = l; }</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>{{ c.code_css|safe }}</style>
+</head>
+<body>
+{% macro L(en, hy) %}<span class="en">{{ en|safe }}</span><span class="hy" lang="hy">{{ hy|safe }}</span>{% endmacro %}
+{% macro figcard(f) %}
+<figure class="card fig" id="fig-{{ f.name }}">
+  <div class="fig-main">
+    <button class="fig-btn" data-src="/figures/{{ f.name }}.png" aria-label="Enlarge chart">
+      <img src="/figures/{{ f.name }}.png" alt="{{ f.en }}" loading="lazy"></button>
+    <figcaption>{{ L(f.en, f.hy) }}</figcaption>
+    <div class="say"><p class="say-lbl">{{ L("What we say", "Ինչ ենք ասում") }}</p><p>{{ L(f.say_en, f.say_hy) }}</p></div>
+  </div>
+  <details class="code">
+    <summary>{{ L("Show code", "Ցույց տալ կոդը") }} <span class="where"><code>{{ f.code.file }}</code> · {{ L("lines", "տողեր") }} {{ f.code.start }}–{{ f.code.end }}</span></summary>
+    <p class="where-full">{{ L("Made by", "Ստեղծվում է") }} <code>{{ f.where }}</code> · {{ L("saved as", "պահվում է որպես") }} <code>reports/figures/{{ f.name }}.png</code></p>
+    {{ f.code.html|safe }}
+  </details>
+</figure>
+{% endmacro %}
+{% set f = m.final %}{% set t = f.test_tuned_threshold %}{% set n = c.thr_info.n %}
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top"><span class="brand-mark">☎</span> {{ L("Who&nbsp;to&nbsp;Call", "Ում&nbsp;զանգել") }}</a>
+    <nav>
+      <a href="#predict">{{ L("Predict", "Կանխատեսում") }}</a><a href="#calllist">{{ L("Call list", "Ցուցակ") }}</a>
+      <a href="#insights">{{ L("Insights", "Վերլուծություն") }}</a><a href="#model">{{ L("Model", "Մոդել") }}</a>
+      <a href="#code">{{ L("Code", "Կոդ") }}</a><a href="#about">{{ L("About", "Մեր մասին") }}</a>
+    </nav>
+    <button class="lang-btn" id="lang-btn" type="button" aria-label="Switch language"><span class="en" lang="hy">Հայերեն</span><span class="hy">English</span></button>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">{{ L("ML final project · Bank Marketing", "Մեքենայական ուսուցման ավարտական նախագիծ · Բանկային մարքեթինգ") }}</p>
+    <h1>{{ L("Who should the bank call&nbsp;first?", "Ո՞ւմ զանգահարի բանկն առաջին&nbsp;հերթին") }}</h1>
+    <p class="lead">{{ L("The bank sells term deposits by phone. Our model scores every customer <strong>before the call</strong>, so the call centre spends its time on the people most likely to say&nbsp;yes.",
+      "Բանկը ժամկետային ավանդներն առաջարկում է հեռախոսով։ Մեր մոդելը գնահատում է յուրաքանչյուր հաճախորդի <strong>մինչև զանգը</strong>, որպեսզի զանգերի կենտրոնն իր ժամանակը ծախսի նրանց վրա, ովքեր ամենայն հավանականությամբ «այո» կասեն։") }}</p>
+    <div class="kpis">
+      <div class="kpi"><span class="kpi-num">{{ "{:,}".format(m.dataset.rows) }}</span><span class="kpi-lbl">{{ L("customers in the data", "հաճախորդ տվյալներում") }}</span></div>
+      <div class="kpi"><span class="kpi-num">{{ "%.2f"|format(t.f1) }}</span><span class="kpi-lbl">{{ L("F1 on unseen test data", "F1՝ չտեսնված թեստային տվյալների վրա") }}</span></div>
+      <div class="kpi"><span class="kpi-num">{{ "%.2f"|format(t.roc_auc) }}</span><span class="kpi-lbl">ROC AUC</span></div>
+      <div class="kpi"><span class="kpi-num">{{ "%.0f"|format(m.gains.marks['30'] * 100) }}%</span><span class="kpi-lbl">{{ L("of subscribers reached by calling the top 30%", "բաժանորդներից՝ զանգելով ցուցակի առաջին 30%-ին") }}</span></div>
+    </div>
+    <a class="btn btn-light" href="#predict">{{ L("Try the model →", "Փորձել մոդելը →") }}</a>
+  </div>
+</section>
+
+<main>
+<!-- ============================================================ PREDICT -->
+<section id="predict" class="section">
+  <div class="wrap">
+    <h2>{{ L("Score one customer", "Գնահատել մեկ հաճախորդի") }}</h2>
+    <p class="sub">{{ L("Fill in what the bank knows <em>before</em> calling. Or load a real customer from the test set:",
+      "Լրացրեք այն, ինչ բանկը գիտի <em>մինչև</em> զանգը, կամ բեռնեք իրական հաճախորդ թեստային տվյալներից․") }}</p>
+    <div class="chips">
+      <button class="chip" data-example="likely_yes">{{ L("Customer A · likely yes", "Հաճախորդ A · հավանաբար այո") }}</button>
+      <button class="chip" data-example="borderline">{{ L("Customer B · borderline", "Հաճախորդ B · սահմանային") }}</button>
+      <button class="chip" data-example="likely_no">{{ L("Customer C · likely no", "Հաճախորդ C · հավանաբար ոչ") }}</button>
+    </div>
+    <div class="predict-grid">
+      <form id="predict-form" class="card form" novalidate>
+        <fieldset>
+          <legend>{{ L("Profile", "Անձնական տվյալներ") }}</legend>
+          <label>{{ L("Age", "Տարիք") }}<input name="age" type="number" min="18" max="100" value="40" required></label>
+          <label>{{ L("Job", "Աշխատանք") }}<select name="job">{% for o in choices.job %}<option value="{{ o }}" {% if o=='management' %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+          <label>{{ L("Marital status", "Ամուսնական կարգավիճակ") }}<select name="marital">{% for o in choices.marital %}<option value="{{ o }}" {% if o=='married' %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+          <label>{{ L("Education", "Կրթություն") }}<select name="education">{% for o in choices.education %}<option value="{{ o }}" {% if o=='secondary' %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+        </fieldset>
+        <fieldset>
+          <legend>{{ L("Finances", "Ֆինանսներ") }}</legend>
+          <label>{{ L("Balance, €", "Հաշվեկշիռ, €") }}<input name="balance" type="number" value="1000" required></label>
+          <label>{{ L("Credit in default?", "Վարկի չվճարում (default)") }}<select name="default">{% for o in choices.default %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></label>
+          <label>{{ L("Housing loan?", "Հիփոթեքային վարկ") }}<select name="housing">{% for o in choices.housing %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></label>
+          <label>{{ L("Personal loan?", "Անձնական վարկ") }}<select name="loan">{% for o in choices.loan %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></label>
+        </fieldset>
+        <fieldset>
+          <legend>{{ L("This campaign", "Այս արշավը") }}</legend>
+          <label>{{ L("Contact type", "Կապի տեսակ") }}<select name="contact">{% for o in choices.contact %}<option value="{{ o }}" {% if o=='cellular' %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+          <label>{{ L("Month", "Ամիս") }}<select name="month">{% for o in choices.month %}<option value="{{ o }}" {% if o=='may' %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+          <label>{{ L("Day of month", "Ամսվա օր") }}<input name="day" type="number" min="1" max="31" value="15" required></label>
+          <label>{{ L("Calls so far (campaign)", "Զանգեր այս արշավում (campaign)") }}<input name="campaign" type="number" min="1" max="100" value="1" required></label>
+        </fieldset>
+        <fieldset>
+          <legend>{{ L("Previous campaign", "Նախորդ արշավը") }}</legend>
+          <label class="check"><input type="checkbox" id="never" checked> {{ L("Never contacted before", "Նախկինում երբեք չի զանգվել") }} <span class="hint">(pdays = −1)</span></label>
+          <label>{{ L("Days since last contact (pdays)", "Օրեր վերջին կապից հետո (pdays)") }}<input name="pdays" type="number" min="-1" max="1000" value="-1" required></label>
+          <label>{{ L("Previous contacts", "Նախորդ կապերի քանակ") }}<input name="previous" type="number" min="0" max="300" value="0" required></label>
+          <label>{{ L("Previous outcome", "Նախորդ արդյունք") }}<select name="poutcome">{% for o in choices.poutcome %}<option value="{{ o }}" {% if o=='unknown' %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+        </fieldset>
+        <fieldset class="after">
+          <legend>{{ L("After the call", "Զանգից հետո") }} <span class="tag">{{ L("optional · leakage demo", "ըստ ցանկության · արտահոսքի ցուցադրում") }}</span></legend>
+          <label>{{ L("Call duration, seconds", "Զանգի տևողություն, վայրկյան") }}<input name="duration" type="number" min="0" max="10000" placeholder="unknown before the call" data-ph-hy="անհայտ է մինչև զանգը" data-ph-en="unknown before the call"></label>
+          <p class="hint">{{ L("Only known when the call is over. If you fill it, we also show the “after-call” model, so you can see why it looks so much more confident.",
+            "Հայտնի է միայն զանգի ավարտից հետո։ Եթե լրացնեք, ցույց կտանք նաև «զանգից հետո» մոդելը, որպեսզի տեսնեք, թե ինչու է այն այդքան ավելի վստահ։") }}</p>
+        </fieldset>
+        <button class="btn" type="submit">{{ L("Predict", "Կանխատեսել") }}</button>
+      </form>
+
+      <aside class="card result" id="result" aria-live="polite">
+        <p class="result-empty">{{ L("Press <strong>Predict</strong> to score the customer.", "Սեղմեք <strong>Կանխատեսել</strong>՝ հաճախորդին գնահատելու համար։") }}</p>
+        <div class="result-body" hidden>
+          <p class="result-lbl">{{ L("Probability the customer opens a deposit", "Հավանականությունը, որ հաճախորդը ավանդ կբացի") }}</p>
+          <p class="result-num" id="r-prob">–</p>
+          <div class="meter" role="img" id="r-meter">
+            <div class="meter-fill" id="r-fill"></div>
+            <div class="meter-thr" style="left: {{ thr * 100 }}%"><span>{{ L("threshold", "շեմ") }} {{ "%.0f"|format(thr*100) }}%</span></div>
+          </div>
+          <p class="verdict" id="r-verdict"></p>
+          <p class="hint" id="r-explain"></p>
+          <div class="after-box" id="r-after" hidden>
+            <p class="result-lbl">{{ L("After-call model (uses duration)", "«Զանգից հետո» մոդել (օգտագործում է duration)") }}</p>
+            <p class="after-num" id="r-after-prob"></p>
+            <p class="hint">{{ L("High, because a long call usually <em>is</em> the “yes”. The bank cannot use this to decide whom to call - that is data leakage.",
+              "Բարձր է, որովհետև երկար զանգը սովորաբար հենց «այո»-ն <em>է</em>։ Բանկը չի կարող սա օգտագործել՝ որոշելու, թե ում զանգի․ դա տվյալների արտահոսք է (data leakage)։") }}</p>
+          </div>
+        </div>
+        <p class="error" id="r-error" hidden></p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CALL LIST -->
+<section id="calllist" class="section alt">
+  <div class="wrap">
+    <h2>{{ L("Build a call list", "Կազմել զանգերի ցուցակ") }}</h2>
+    <p class="sub">{{ L("Upload a CSV of customers (same columns as <code>bank.csv</code>). The model ranks them from most to least likely to subscribe.",
+      "Վերբեռնեք հաճախորդների CSV ֆայլ (նույն սյունակներով, ինչ <code>bank.csv</code>-ը)։ Մոդելը կդասավորի նրանց՝ սկսած ամենահավանական բաժանորդից։") }}</p>
+    <div class="card upload">
+      <form id="score-form">
+        <input type="file" name="file" id="file" accept=".csv,text/csv">
+        <button class="btn" type="submit">{{ L("Rank customers", "Դասավորել հաճախորդներին") }}</button>
+        <button class="btn btn-ghost" type="button" id="use-sample">{{ L("Use sample (200 test customers)", "Օգտագործել օրինակը (200 թեստային հաճախորդ)") }}</button>
+        {% if not static %}<a class="link" href="/sample.csv">{{ L("download sample CSV", "ներբեռնել օրինակի CSV-ն") }}</a>{% endif %}
+      </form>
+      <p class="error" id="s-error" hidden></p>
+    </div>
+    <div id="s-out" hidden>
+      <div class="kpis small" id="s-kpis"></div>
+      <div class="table-head">
+        <h3>{{ L("Top of the list", "Ցուցակի սկիզբը") }}</h3>
+        <button class="btn btn-ghost" id="download">{% if static %}{{ L("Copy ranked CSV", "Պատճենել ցուցակը (CSV)") }}{% else %}{{ L("Download full ranked CSV", "Ներբեռնել ամբողջ ցուցակը (CSV)") }}{% endif %}</button>
+      </div>
+      <div class="table-wrap"><table id="s-table"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ INSIGHTS -->
+<section id="insights" class="section">
+  <div class="wrap">
+    <h2>{{ L("What the data says", "Ինչ են ասում տվյալները") }}</h2>
+    <p class="sub">{{ L("{:,} customers · {} columns · no missing values, no duplicates · {:.0f}% said yes.".format(m.dataset.rows, m.dataset.columns, m.dataset.yes_rate*100),
+      "{:,} հաճախորդ · {} սյունակ · բացակայող արժեքներ և կրկնօրինակներ չկան · {:.0f}%-ը «այո» է ասել։".format(m.dataset.rows, m.dataset.columns, m.dataset.yes_rate*100)) }}</p>
+    <div class="code-tools"><button class="btn btn-ghost code-all" type="button" data-scope="insights">{{ L("Open all code", "Բացել ամբողջ կոդը") }}</button>
+      <span class="hint">{{ L("Each chart: what we say + the exact code that draws it.", "Յուրաքանչյուր գրաֆիկ․ ինչ ենք ասում + այն կոդը, որը գծում է այն։") }}</span></div>
+    <div class="fig-grid">
+      {% for name in c.insight_figs %}{{ figcard(c.figs[name]) }}{% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ MODEL -->
+<section id="model" class="section alt">
+  <div class="wrap">
+    <h2>{{ L("How good is the model?", "Որքանո՞վ է լավ մոդելը") }}</h2>
+    <p class="sub">{{ L("4 algorithms × 2 feature sets, each tuned with <code>GridSearchCV</code> on a <code>Pipeline</code> (5-fold stratified CV, refit on F1). Test set = 20% of customers never seen in training.",
+      "4 ալգորիթմ × 2 հատկանիշների հավաքածու, յուրաքանչյուրը կարգավորված <code>GridSearchCV</code>-ով <code>Pipeline</code>-ի վրա (5-ծալ շերտավորված CV, ընտրություն ըստ F1-ի)։ Թեստային հավաքածու՝ հաճախորդների 20%-ը, որոնց մոդելը ուսուցման ժամանակ չի տեսել։") }}</p>
+
+    <div class="callout">
+      <h3>{{ L("The <code>duration</code> trap", "<code>duration</code>-ի թակարդը") }}</h3>
+      <p>{{ L("With call duration the best model reaches <strong>F1 {:.2f} / AUC {:.2f}</strong>. Without it: <strong>F1 {:.2f} / AUC {:.2f}</strong>. The first number is not achievable in real life: duration is measured after the call, when the answer is already known. Our final model is the honest one - <strong>{}</strong> without duration, threshold tuned to {:.2f}.".format(m.benchmark.test.f1, m.benchmark.test.roc_auc, t.f1, t.roc_auc, f.label, f.threshold),
+        "Զանգի տևողությամբ լավագույն մոդելը հասնում է <strong>F1 {:.2f} / AUC {:.2f}</strong>-ի։ Առանց դրա՝ <strong>F1 {:.2f} / AUC {:.2f}</strong>։ Առաջին թիվը իրական կյանքում անհասանելի է․ տևողությունը չափվում է զանգից հետո, երբ պատասխանն արդեն հայտնի է։ Մեր վերջնական մոդելը ազնիվն է՝ <strong>{}</strong> առանց duration-ի, շեմը կարգավորված է {:.2f}-ի։".format(m.benchmark.test.f1, m.benchmark.test.roc_auc, t.f1, t.roc_auc, f.label, f.threshold)) }}</p>
+    </div>
+
+    <div class="table-wrap">
+      <table class="metrics">
+        <thead><tr><th>{{ L("Features", "Հատկանիշներ") }}</th><th>{{ L("Model", "Մոդել") }}</th><th>CV F1</th><th>{{ L("Test F1", "Թեստ F1") }}</th><th>Precision</th><th>Recall</th><th>ROC AUC</th><th>{{ L("Best parameters", "Լավագույն պարամետրեր") }}</th></tr></thead>
+        <tbody>
+        {% for scen, rows in m.models.items() %}{% for name, r in rows.items() %}
+          <tr class="{{ 'final-row' if scen=='without_duration' and name==f.model else '' }} {{ 'leaky' if scen=='with_duration' else '' }}">
+            <td>{% if scen=='with_duration' %}{{ L("with duration (after call)", "duration-ով (զանգից հետո)") }}{% else %}{{ L("without duration (before call)", "առանց duration-ի (մինչև զանգը)") }}{% endif %}</td>
+            <td>{{ {'logreg':'Logistic Regression','tree':'Decision Tree','forest':'Random Forest','boosting':'Gradient Boosting'}[name] }}{% if scen=='without_duration' and name==f.model %} <span class="tag">{{ L("final", "վերջնական") }}</span>{% endif %}</td>
+            <td>{{ "%.3f"|format(r.cv.f1) }}</td><td>{{ "%.3f"|format(r.test.f1) }}</td>
+            <td>{{ "%.3f"|format(r.test.precision) }}</td><td>{{ "%.3f"|format(r.test.recall) }}</td><td>{{ "%.3f"|format(r.test.roc_auc) }}</td>
+            <td class="params">{% for k, v in r.best_params.items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+          </tr>
+        {% endfor %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">{{ L("Final model after threshold tuning ({:.2f} instead of 0.50): precision {:.2f}, recall {:.2f}, F1 {:.2f} (at 0.50: precision {:.2f}, recall {:.2f}, F1 {:.2f}). ‘unknown’ kept vs imputed: CV F1 {:.3f} vs {:.3f} → we keep it.".format(f.threshold, t.precision, t.recall, t.f1, f.test_default_threshold.precision, f.test_default_threshold.recall, f.test_default_threshold.f1, m.unknown_experiment.keep, m.unknown_experiment.impute),
+      "Վերջնական մոդելը շեմի կարգավորումից հետո ({:.2f}՝ 0.50-ի փոխարեն)․ precision {:.2f}, recall {:.2f}, F1 {:.2f} (0.50-ի դեպքում՝ precision {:.2f}, recall {:.2f}, F1 {:.2f})։ «unknown»-ը պահած ընդդեմ լրացրած․ CV F1 {:.3f} ընդդեմ {:.3f} → պահում ենք։".format(f.threshold, t.precision, t.recall, t.f1, f.test_default_threshold.precision, f.test_default_threshold.recall, f.test_default_threshold.f1, m.unknown_experiment.keep, m.unknown_experiment.impute)) }}</p>
+
+    <!-- ---------- why 0.41 -->
+    <div class="why card" id="threshold">
+      <h3>{{ L("Why a threshold of 0.41 (≈ 40%) and not 0.50 or 0.60?", "Ինչո՞ւ 0.41 (≈ 40%) շեմ, և ոչ թե 0.50 կամ 0.60") }}</h3>
+      <ol class="why-list">
+        <li>{{ L("The model does not say yes or no - it gives a <strong>probability</strong>. The threshold is the line: at or above it, we call. <strong>0.50 is only a default</strong>: it treats a wasted call and a lost subscriber as equally bad.",
+          "Մոդելը չի ասում «այո» կամ «ոչ», այն տալիս է <strong>հավանականություն</strong>։ Շեմը սահմանագիծն է․ դրան հավասար կամ բարձր դեպքում զանգում ենք։ <strong>0.50-ը պարզապես լռելյայն արժեք է</strong>․ այն ավելորդ զանգը և կորցրած բաժանորդը համարում է հավասարապես վատ։") }}</li>
+        <li>{{ L("We tried <strong>every threshold from 0.20 to 0.80</strong> on out-of-fold predictions of the training data (never on the test set) and took the one with the <strong>highest F1: 0.41</strong>.",
+          "Ուսուցման տվյալների out-of-fold կանխատեսումների վրա (երբեք՝ թեստային տվյալների) փորձեցինք <strong>0.20-ից 0.80 բոլոր շեմերը</strong> և ընտրեցինք <strong>ամենաբարձր F1-ով շեմը՝ 0.41</strong>։") }}</li>
+        <li>{{ L("Per 1,000 customers: at <strong>0.41</strong> we make {} calls and get {} new deposits. At <strong>0.50</strong> we make {} fewer calls, but <strong>lose {} deposits</strong>. At <strong>0.60</strong> we <strong>lose {}</strong>.".format(n.calls41, n.yes41, n.fewer50, n.lost50, n.lost60),
+          "1,000 հաճախորդի հաշվով․ <strong>0.41</strong>-ի դեպքում անում ենք {} զանգ և ստանում {} նոր ավանդ։ <strong>0.50</strong>-ի դեպքում զանգերը {}-ով քիչ են, բայց <strong>կորցնում ենք {} ավանդ</strong>, իսկ <strong>0.60</strong>-ի դեպքում՝ <strong>{}</strong>։".format(n.calls41, n.yes41, n.fewer50, n.lost50, n.lost60)) }}</li>
+        <li>{{ L("For a bank, a lost deposit costs far more than a few-minute call, so <strong>not missing subscribers (recall) matters more</strong>. But lower is not better either: at 0.30 the list grows to {} calls and only {}% of them say yes - F1 falls again.".format(n.calls30, n.prec30),
+          "Բանկի համար կորցրած ավանդը շատ ավելի թանկ է, քան մի քանի րոպեանոց զանգը, ուստի <strong>բաժանորդներին բաց չթողնելը (recall) ավելի կարևոր է</strong>։ Բայց ավելի ցածր շեմն էլ լավ չէ․ 0.30-ի դեպքում ցուցակը մեծանում է մինչև {} զանգ, և դրանցից միայն {}%-ն է «այո» ասում․ F1-ը նորից ընկնում է։".format(n.calls30, n.prec30)) }}</li>
+        <li>{{ L("The threshold is a <strong>business knob</strong>. If the call centre has fewer people, raise it: the order of the call list does not change, only where we stop.",
+          "Շեմը <strong>բիզնես կարգավորիչ</strong> է։ Եթե զանգերի կենտրոնում քիչ աշխատակիցներ կան, կարելի է բարձրացնել այն․ զանգերի ցուցակի հերթականությունը չի փոխվում, փոխվում է միայն, թե որտեղ ենք կանգ առնում։") }}</li>
+      </ol>
+      <div class="table-wrap">
+        <table class="thr-table">
+          <thead><tr><th>{{ L("Threshold", "Շեմ") }}</th><th>{{ L("F1 (train, CV) - used to choose", "F1 (ուսուցում, CV)՝ ընտրության համար") }}</th>
+            <th>Precision</th><th>Recall</th><th>{{ L("F1 (test)", "F1 (թեստ)") }}</th>
+            <th>{{ L("Calls per 1,000", "Զանգ 1,000-ից") }}</th><th>{{ L("Deposits", "Ավանդներ") }}</th><th>{{ L("Subscribers missed", "Բաց թողած բաժանորդներ") }}</th></tr></thead>
+          <tbody>
+          {% for r in c.thr_info.rows %}
+            <tr class="{{ 'chosen' if (r.threshold - c.thr_info.chosen)|abs < 1e-9 else '' }}">
+              <td>{{ r.t }}{% if (r.threshold - c.thr_info.chosen)|abs < 1e-9 %} <span class="tag">{{ L("chosen", "ընտրված") }}</span>{% elif r.t == '0.50' %} <span class="tag grey">{{ L("default", "լռելյայն") }}</span>{% endif %}</td>
+              <td>{{ "%.3f"|format(r.oof_f1) }}</td><td>{{ "%.0f"|format(r.precision*100) }}%</td><td>{{ "%.0f"|format(r.recall*100) }}%</td>
+              <td>{{ "%.3f"|format(r.f1) }}</td><td>{{ "%.0f"|format(r.calls_per_1000) }}</td><td>{{ "%.0f"|format(r.yes_per_1000) }}</td><td>{{ "%.0f"|format(r.missed_per_1000) }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">{{ L("Calls, deposits and missed subscribers: test set (2,233 customers) scaled to 1,000. The choice itself used only the train-CV column.",
+        "Զանգերը, ավանդները և բաց թողած բաժանորդները՝ թեստային տվյալներից (2,233 հաճախորդ)՝ հաշված 1,000-ի վրա։ Ընտրությունն ինքնին կատարվել է միայն ուսուցման CV սյունակով։") }}</p>
+      <div class="fig-grid one">{{ figcard(c.thr_info.fig) }}</div>
+    </div>
+
+    <div class="code-tools"><button class="btn btn-ghost code-all" type="button" data-scope="model">{{ L("Open all code", "Բացել ամբողջ կոդը") }}</button></div>
+    <div class="fig-grid">
+      {% for name in c.model_figs %}{{ figcard(c.figs[name]) }}{% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CODE -->
+<section id="code" class="section">
+  <div class="wrap">
+    <h2>{{ L("The code, and where it lives", "Կոդը և որտեղ է այն գտնվում") }}</h2>
+    <p class="sub">{{ L("Every chart above has its own “Show code” button. Here are the main parts of the project, in the order we present them.",
+      "Վերևի յուրաքանչյուր գրաֆիկ ունի իր «Ցույց տալ կոդը» կոճակը։ Այստեղ նախագծի հիմնական մասերն են՝ այն հերթականությամբ, ինչով ներկայացնում ենք։") }}</p>
+    <div class="table-wrap map-wrap">
+      <table class="map">
+        <thead><tr><th>{{ L("File", "Ֆայլ") }}</th><th>{{ L("What is inside", "Ինչ կա ներսում") }}</th></tr></thead>
+        <tbody>{% for path, en, hy in c.project_map %}<tr><td><code>{{ path }}</code></td><td>{{ L(en, hy) }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% for p in c.parts %}
+    <article class="card part" id="{{ p.id }}">
+      <h3>{{ L(p.title_en, p.title_hy) }}</h3>
+      <p class="where-full">{{ L("Where:", "Որտեղ․") }} {{ L(p.where_en, p.where_hy) }}</p>
+      <div class="say"><p class="say-lbl">{{ L("What we say", "Ինչ ենք ասում") }}</p><p>{{ L(p.say_en, p.say_hy) }}</p></div>
+      {% for s in p.code %}
+      <details class="code" open>
+        <summary><span class="where"><code>{{ s.file }}</code> · {{ L("lines", "տողեր") }} {{ s.start }}–{{ s.end }}</span></summary>
+        {{ s.html|safe }}
+      </details>
+      {% endfor %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- ============================================================ ABOUT -->
+<section id="about" class="section alt">
+  <div class="wrap about">
+    <div>
+      <h2>{{ L("About the project", "Նախագծի մասին") }}</h2>
+      <ol class="steps">
+        <li>{{ L("<strong>Data</strong> - Kaggle <em>bank-marketing-dataset</em>, {:,} phone-campaign customers, target <code>deposit</code>.".format(m.dataset.rows),
+          "<strong>Տվյալներ</strong> - Kaggle-ի <em>bank-marketing-dataset</em>, հեռախոսային արշավի {:,} հաճախորդ, թիրախ՝ <code>deposit</code>։".format(m.dataset.rows)) }}</li>
+        <li>{{ L("<strong>Analysis</strong> - success rates by month, job, previous outcome; outliers; the meaning of <code>pdays = −1</code> and <code>unknown</code>.",
+          "<strong>Վերլուծություն</strong> - հաջողության տոկոսն ըստ ամսի, աշխատանքի, նախորդ արդյունքի, արտանետումներ, <code>pdays = −1</code>-ի և <code>unknown</code>-ի իմաստը։") }}</li>
+        <li>{{ L("<strong>Features</strong> - <code>contacted_before</code> flag, signed-log balance, capped campaign/previous, one-hot categories.",
+          "<strong>Հատկանիշներ</strong> - <code>contacted_before</code> դրոշակ, balance-ի նշանով լոգարիթմ, campaign/previous-ի սահմանափակում, one-hot կատեգորիաներ։") }}</li>
+        <li>{{ L("<strong>Models</strong> - Logistic Regression, Decision Tree, Random Forest, Gradient Boosting; GridSearchCV on Pipelines.",
+          "<strong>Մոդելներ</strong> - Logistic Regression, Decision Tree, Random Forest, Gradient Boosting, GridSearchCV՝ Pipeline-ների վրա։") }}</li>
+        <li>{{ L("<strong>Leakage</strong> - every model trained with and without <code>duration</code>; only the honest one is deployed.",
+          "<strong>Արտահոսք</strong> - յուրաքանչյուր մոդել ուսուցանված է <code>duration</code>-ով և առանց, կիրառվում է միայն ազնիվը։") }}</li>
+        <li>{{ L("<strong>Threshold</strong> - 0.41 instead of 0.50, chosen by F1 on training data (see “Why 0.41”).",
+          "<strong>Շեմ</strong> - 0.41՝ 0.50-ի փոխարեն, ընտրված F1-ով ուսուցման տվյալների վրա (տես «Ինչու 0.41»)։") }}</li>
+        <li>{{ L("<strong>Deployment</strong> - this website: single prediction + ranked call list (Flask locally, in the browser online).",
+          "<strong>Կիրառում</strong> - այս կայքը․ մեկ հաճախորդի կանխատեսում + դասավորված զանգերի ցուցակ (տեղում՝ Flask, առցանց՝ բրաուզերում)։") }}</li>
+      </ol>
+    </div>
+    <div class="card team">
+      <h3>{{ L("Team", "Թիմ") }}</h3>
+      <p class="names">{{ L("Alexander · Gevorg", "Ալեքսանդր · Գևորգ") }}</p>
+      <p class="hint">{{ L("Machine Learning course · final project", "Մեքենայական ուսուցման դասընթաց · ավարտական նախագիծ") }}<br>Python · pandas · scikit-learn · matplotlib · Flask · Jupyter</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer"><div class="wrap">{{ L("Bank Marketing ML · predictions are probabilities from historical campaign data, not guarantees.",
+  "Բանկային մարքեթինգ ML · կանխատեսումները հավանականություններ են՝ հիմնված նախորդ արշավների տվյալների վրա, ոչ թե երաշխիքներ։") }}
+  <span class="hint">{{ L("Chart labels are in English (technical terms).", "Գրաֆիկների պիտակները անգլերեն են (տեխնիկական տերմիններ)։") }}</span></div></footer>
+
+<dialog id="lightbox"><button class="close" aria-label="Close">×</button><img alt=""></dialog>
+<script>
+  window.EXAMPLES = {{ examples|tojson }};
+  window.THRESHOLD = {{ thr }};
+</script>
+<script src="{{ url_for('static', filename='api-local.js' if static else 'api-server.js') }}"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
