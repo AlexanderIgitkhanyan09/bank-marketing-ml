@@ -120,3 +120,7 @@ Folder `presentation/` (15 slides, 4 of them code slides):
 Online version of the website (the model runs in the browser): the `site/` folder is a static copy built by
 `scripts/build_static_site.py`; open `site/index.html` through any static file server.
 
+
+## Authors
+
+Alexander Igitkhanyan and Gevorg, ML final project.
